@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { skillParam } from '../../data/skills';
 import { LIGHT_SIZE, TEX } from '../textures';
 import type { SkillBehavior, SkillContext } from './types';
 
@@ -10,12 +9,12 @@ export function createLightRing(scene: Phaser.Scene): SkillBehavior {
   return {
     update(dt: number, ctx: SkillContext) {
       t += dt;
-      const radius = skillParam('lightRing', 'radius', ctx.level) * ctx.stats.areaMult;
-      const dps = skillParam('lightRing', 'dps', ctx.level) * ctx.stats.damageMult;
+      const radius = ctx.param('lightRing', 'radius') * ctx.stats.areaMult * ctx.stats.ringRadiusMult;
+      const dps = ctx.param('lightRing', 'dps') * ctx.stats.ringDamageMult;
       const s = (radius * 2) / LIGHT_SIZE;
       disc.setPosition(ctx.player.x, ctx.player.y).setScale(s * 1.25);
       ring.setPosition(ctx.player.x, ctx.player.y).setScale(s).setRotation(Math.floor(t * 4) * 0.08);
-      for (const e of ctx.enemiesNear(ctx.player.x, ctx.player.y, radius)) ctx.damage(e, dps * dt);
+      for (const e of ctx.enemiesNear(ctx.player.x, ctx.player.y, radius)) ctx.damage(e, dps * dt, 'lightRing');
     },
     destroy() { disc.destroy(); ring.destroy(); },
   };

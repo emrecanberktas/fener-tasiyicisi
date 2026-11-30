@@ -1,5 +1,5 @@
 import { unlockedSkills } from '../core/progression/account';
-import { computePlayerStats, runStats } from '../core/progression/stats';
+import { computePlayerStats } from '../core/progression/stats';
 import type { RunResult } from '../core/run/rewards';
 import { createRunState, type RunState } from '../core/run/runState';
 import { startRun, type RunHandle } from '../game/createRun';
@@ -32,6 +32,8 @@ export const renderRun: ScreenRenderer = (root, ctx, params) => {
   const state: RunState = p.resume && save.activeRun
     ? save.activeRun
     : createRunState(ctx.now() >>> 0, Math.min(p.zoneIndex ?? save.zones.unlockedIndex, save.zones.unlockedIndex), stats, unlocked);
+  // Geliştirici bayrağı: ?evt=1 yeni turu ilk olaydan 5 sn önce başlatır.
+  if (!p.resume && new URLSearchParams(location.search).get('evt') === '1') state.elapsedSec = 145;
   void ctx.store.update(s => ({ ...s, activeRun: state }));
 
   const gameEl = h('div', { class: 'game' });
@@ -55,7 +57,10 @@ export const renderRun: ScreenRenderer = (root, ctx, params) => {
   const hud = createHud(root, { onPause: openPause });
   run = startRun(gameEl, {
     state, stats, unlocked,
-    statsFor: s => runStats(stats, s.skills),
+    accountLevel: save.account.level,
+    // Geçici (Görev 12'de olay ve kalıntı kartlarıyla değişecek): olayı geç, kalıntı seçimini atla.
+    onEvent: () => setTimeout(() => run?.chooseEvent('pass'), 0),
+    onRelicPick: () => setTimeout(() => run?.chooseRelic(null), 0),
     perf: new URLSearchParams(location.search).get('perf') === '1',
     onHud: hs => hud.update(hs),
     onLevelUp: (choices, cur) => {

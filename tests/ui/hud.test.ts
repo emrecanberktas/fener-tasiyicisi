@@ -6,11 +6,11 @@ beforeEach(() => { document.body.innerHTML = ''; });
 test('süre biçimi', () => { expect(formatTime(125)).toBe('02:05'); expect(formatTime(0)).toBe('00:00'); expect(formatTime(479.9)).toBe('07:59'); });
 test('HUD süreyi ve seviyeyi gösterir, boss çubuğu yalnızca bossta', () => {
   const hud = createHud(document.body, { onPause: vi.fn() });
-  hud.update({ elapsedSec: 125, level: 4, xpRatio: 0.5, hpRatio: 1, bossHpRatio: null });
+  hud.update({ elapsedSec: 125, level: 4, xpRatio: 0.5, hpRatio: 1, bossHpRatio: null, eliteHpRatio: null, relics: [], curses: [] });
   expect(document.body.textContent).toContain('02:05');
   expect(document.body.textContent).toContain('Seviye 4');
   expect((document.querySelector('[data-boss]') as HTMLElement).hidden).toBe(true);
-  hud.update({ elapsedSec: 481, level: 4, xpRatio: 0.5, hpRatio: 1, bossHpRatio: 0.7 });
+  hud.update({ elapsedSec: 481, level: 4, xpRatio: 0.5, hpRatio: 1, bossHpRatio: 0.7, eliteHpRatio: null, relics: [], curses: [] });
   expect((document.querySelector('[data-boss]') as HTMLElement).hidden).toBe(false);
 });
 test('duraklat düğmesi onPause çağırır', () => {

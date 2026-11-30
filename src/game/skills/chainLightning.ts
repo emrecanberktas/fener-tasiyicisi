@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { skillParam } from '../../data/skills';
+import { chainBonusJumps } from '../../core/run/combat';
 import { PIXEL } from '../textures';
 import type { EnemyRef, SkillBehavior } from './types';
 
@@ -16,19 +16,22 @@ export function createChainLightning(scene: Phaser.Scene): SkillBehavior {
       g.setAlpha(fade / 0.2);
       cd -= dt;
       if (cd > 0) return;
-      const range = skillParam('chainLightning', 'range', ctx.level) * ctx.stats.areaMult;
+      const range = ctx.param('chainLightning', 'range') * ctx.stats.areaMult;
       const first = ctx.nearestEnemy(ctx.player.x, ctx.player.y, range);
       if (!first) { cd = 0.2; return; }
-      cd = skillParam('chainLightning', 'cooldown', ctx.level);
-      const dmg = skillParam('chainLightning', 'damage', ctx.level) * ctx.stats.damageMult;
-      const jumps = skillParam('chainLightning', 'jumps', ctx.level);
+      cd = ctx.param('chainLightning', 'cooldown') * ctx.stats.cooldownMult;
+      const dmg = ctx.param('chainLightning', 'damage');
+      let jumps = ctx.param('chainLightning', 'jumps');
+      let bonusUsed = false;
       const hit = new Set<number>();
       const points: { x: number; y: number }[] = [{ x: ctx.player.x, y: ctx.player.y }];
       let cur: EnemyRef | null = first;
       for (let i = 0; i < jumps && cur; i++) {
+        // Yanan düşmana ilk değişte zincir 2 sıçrama kazanır (zincir başına bir kez).
+        if (cur.burning && !bonusUsed) { jumps += chainBonusJumps({ burning: true, dazzled: false, elite: false, boss: false }); bonusUsed = true; }
         hit.add(cur.id);
         points.push({ x: cur.x, y: cur.y });
-        ctx.damage(cur, dmg);
+        ctx.damage(cur, dmg, 'chainLightning');
         const from: EnemyRef = cur;
         cur = ctx.enemiesNear(from.x, from.y, range)
           .filter(e => !hit.has(e.id))

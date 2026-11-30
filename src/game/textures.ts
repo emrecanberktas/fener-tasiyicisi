@@ -10,7 +10,7 @@ export const GLOW_SIZE = 24;
 
 export const TEX = {
   player: 'player', spark: 'spark', bolt: 'bolt', flame: 'flame', spear: 'spear',
-  light: 'light', ring: 'ring', glow: 'glow', mistGlow: 'mistGlow', ground: 'ground', boss: 'mistHeart', puff: 'puff',
+  light: 'light', ring: 'ring', glow: 'glow', mistGlow: 'mistGlow', ground: 'ground', boss: 'mistHeart', puff: 'puff', burnMark: 'burnMark',
 } as const;
 
 const add = (scene: Phaser.Scene, key: string, g: Grid) => {

@@ -1,5 +1,4 @@
 import type Phaser from 'phaser';
-import { skillParam } from '../../data/skills';
 import { PIXEL, TEX } from '../textures';
 import type { SkillBehavior } from './types';
 
@@ -14,13 +13,13 @@ export function createOrbitFlames(scene: Phaser.Scene): SkillBehavior {
   return {
     update(dt, ctx) {
       clock += dt;
-      const count = skillParam('orbitFlames', 'count', ctx.level);
+      const count = ctx.param('orbitFlames', 'count');
       while (flames.length < count) {
         flames.push(scene.add.image(0, 0, TEX.flame).setScale(PIXEL).setDepth(6));
       }
-      const radius = skillParam('orbitFlames', 'radius', ctx.level) * ctx.stats.areaMult;
-      const dmg = skillParam('orbitFlames', 'damage', ctx.level) * ctx.stats.damageMult;
-      angle += skillParam('orbitFlames', 'rps', ctx.level) * Math.PI * 2 * dt;
+      const radius = ctx.param('orbitFlames', 'radius') * ctx.stats.areaMult;
+      const dmg = ctx.param('orbitFlames', 'damage');
+      angle += ctx.param('orbitFlames', 'rps') * Math.PI * 2 * dt;
       flames.forEach((f, i) => {
         const a = angle + (i / flames.length) * Math.PI * 2;
         const x = ctx.player.x + Math.cos(a) * radius;
@@ -29,7 +28,7 @@ export function createOrbitFlames(scene: Phaser.Scene): SkillBehavior {
         for (const e of ctx.enemiesNear(x, y, FLAME_RADIUS)) {
           if (clock - (lastHit.get(e.id) ?? -1) < HIT_COOLDOWN) continue;
           lastHit.set(e.id, clock);
-          ctx.damage(e, dmg);
+          ctx.damage(e, dmg, 'orbitFlames');
         }
       });
       if (lastHit.size > 2000) lastHit.clear();

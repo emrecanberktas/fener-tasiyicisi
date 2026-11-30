@@ -2,7 +2,14 @@ import Phaser from 'phaser';
 import { ENEMIES } from '../data/enemies';
 import { PLAYER_BASE } from '../data/player';
 import { zoneMult } from '../data/zones';
-import type { EnemyDef, EnemyId, PlayerStats, SkillId } from '../data/types';
+import type { EnemyDef, EnemyId, PlayerStats, RelicId, SkillId } from '../data/types';
+import { EVENTS } from '../data/events';
+import { burnTickDamage, resolveHit, resolveKill, resolvePickup, type CombatCtx, type DamageSource, type Effect } from '../core/run/combat';
+import { evolvedParam } from '../core/run/evolutions';
+import { dueEvent, expireElite, onEliteKilled, openEvent, resolveEvent, resolveRelicPick, type EventChoice } from '../core/run/events';
+import { computeRunStats, damageMultiplier, type RunStats, type TargetInfo } from '../core/run/modifiers';
+import { absorbHit, onLevelUpHeal } from '../core/run/relics';
+import { STATUS } from '../data/elements';
 import { createRng, type Rng } from '../core/rng';
 import type { RunResult } from '../core/run/rewards';
 import { addRunXp, applyLevelUpChoice, rollLevelUpChoices, xpToNextLevel, type LevelUpChoice, type RunState } from '../core/run/runState';
@@ -12,6 +19,7 @@ import { theme } from '../theme';
 import { isInJoystickZone, joystickVector, type Vec } from './joystick';
 import { createSkillBehavior } from './skills/registry';
 import type { EnemyRef, SkillBehavior, SkillContext } from './skills/types';
+import { flash } from './skills/fx';
 import { LIGHT_SIZE, makeTextures, PIXEL, TEX, vignetteTexture } from './textures';
 
 export const VIEW_W = 540;
@@ -29,20 +37,27 @@ const HUD_INTERVAL = 0.1;
 const GRID_CELL = 64;
 const PUFF_LIFE = 0.35;
 
-export interface HudState { elapsedSec: number; level: number; xpRatio: number; hpRatio: number; bossHpRatio: number | null }
+export interface HudState {
+  elapsedSec: number; level: number; xpRatio: number; hpRatio: number; bossHpRatio: number | null;
+  eliteHpRatio: number | null; relics: RelicId[]; curses: RunState['curses'];
+}
 
 export interface RunOptions {
   state: RunState;
   stats: PlayerStats;
   unlocked: SkillId[];
-  /** Tur içi pasiflerle güncellenmiş istatistikler (G13). Verilmezse stats kullanılır. */
-  statsFor?: (state: RunState) => PlayerStats;
+  /** Kalıntı havuzunu belirleyen hesap seviyesi. */
+  accountLevel: number;
   /** ?perf=1: 300 düşmanla başla ve FPS göster. */
   perf?: boolean;
   onHud(h: HudState): void;
   onLevelUp(choices: LevelUpChoice[], state: RunState): void;
   onAutosave(s: RunState): void;
   onEnd(result: RunResult): void;
+  /** Olay kartı açılmalı (tur duraklatıldı). */
+  onEvent(state: RunState): void;
+  /** Kalıntı seçimi açılmalı (tur duraklatıldı). */
+  onRelicPick(options: RelicId[], state: RunState): void;
   /** Uygulama arka plana geçti; tur duraklatıldı ve kaydedildi. */
   onBackground?(): void;
   /** Dokunsal geri bildirim anları. */
@@ -60,7 +75,12 @@ interface Enemy {
   radius: number;
   shootCd: number;
   flash: number;
+  burnUntil: number;
+  dazzleUntil: number;
+  elite: boolean;
   img: Phaser.GameObjects.Image;
+  mark: Phaser.GameObjects.Image | null;
+  outline: Phaser.GameObjects.Image | null;
   alive: boolean;
 }
 interface Spark { x: number; y: number; value: number; pulled: boolean; img: Phaser.GameObjects.Image; alive: boolean }
@@ -69,7 +89,11 @@ interface Projectile { x: number; y: number; vx: number; vy: number; dmg: number
 export class RunScene extends Phaser.Scene {
   private opts!: RunOptions;
   private state!: RunState;
-  private stats!: PlayerStats;
+  private stats!: RunStats;
+  private inOverlay = false;
+  private eliteEnemy: Enemy | null = null;
+  private chainGfx!: Phaser.GameObjects.Graphics;
+  private chainFade = 0;
   private rng!: Rng;
   private enemies: Enemy[] = [];
   private byId = new Map<number, Enemy>();
@@ -145,16 +169,23 @@ export class RunScene extends Phaser.Scene {
       player: { x: this.state.playerX, y: this.state.playerY },
       level: 1,
       stats: this.stats,
+      evolved: this.state.evolved,
+      relics: this.state.relics,
+      param: (id, key) => evolvedParam(id, key, this.state.skills[id] ?? 1, this.state.evolved),
       enemiesNear: (x, y, r) => this.enemiesNear(x, y, r),
       nearestEnemy: (x, y, r) => this.nearestEnemy(x, y, r),
-      damage: (e, amount) => this.damageEnemy(e.id, amount),
+      damage: (e, amount, source) => this.hitEnemy(e.id, amount, source),
+      chain: (from, jumps) => this.miniChain(from, jumps),
       scene: this,
     };
     this.syncBehaviors();
     this.cameras.main.centerOn(this.state.playerX, this.state.playerY);
     this.emitHud();
+    this.chainGfx = this.add.graphics().setDepth(7);
+    if (this.state.elite) this.spawnElite(this.state.elite.type, this.state.elite.hpRatio);
     if (this.opts.perf) this.startPerfMode();
     if (this.state.pendingLevelUps > 0) this.openLevelUp();
+    else this.checkOverlays();
   }
 
   private startPerfMode(): void {
@@ -179,9 +210,10 @@ export class RunScene extends Phaser.Scene {
   // ---- dış kontrol ----
 
   pauseRun(): void { this.paused = true; }
-  resumeRun(): void { if (!this.inLevelUp && !this.ended) this.paused = false; }
+  resumeRun(): void { if (!this.inLevelUp && !this.inOverlay && !this.ended) this.paused = false; }
   getState(): RunState {
-    return { ...this.state, playerX: this.player.x, playerY: this.player.y, bossHpRatio: this.boss ? this.boss.hp / this.boss.maxHp : this.state.bossHpRatio };
+    const elite = this.state.elite && this.eliteEnemy ? { ...this.state.elite, hpRatio: Math.max(0, this.eliteEnemy.hp / this.eliteEnemy.maxHp) } : this.state.elite;
+    return { ...this.state, elite, playerX: this.player.x, playerY: this.player.y, bossHpRatio: this.boss ? this.boss.hp / this.boss.maxHp : this.state.bossHpRatio };
   }
 
   chooseLevelUp(choice: LevelUpChoice): void {
@@ -189,14 +221,53 @@ export class RunScene extends Phaser.Scene {
     const r = applyLevelUpChoice(this.state, choice, this.stats);
     this.state = r.state;
     this.refreshStats();
+    this.state = onLevelUpHeal(this.state, this.stats);
     this.syncBehaviors();
     this.inLevelUp = false;
     if (this.state.pendingLevelUps > 0) this.openLevelUp();
-    else this.paused = false;
+    else if (!this.checkOverlays()) this.paused = false;
+  }
+
+  chooseEvent(choice: EventChoice): void {
+    if (!this.inOverlay || this.state.pendingEvent?.kind !== 'event') return;
+    const r = resolveEvent(this.getState(), choice, this.rng, this.opts.accountLevel);
+    this.state = r.state;
+    if (r.spawnElite) this.spawnElite(r.spawnElite, 1);
+    this.inOverlay = false;
+    if (this.state.pendingLevelUps > 0) this.openLevelUp();
+    else if (!this.checkOverlays()) this.paused = false;
+  }
+
+  chooseRelic(pick: RelicId | null, replace?: RelicId): void {
+    if (!this.inOverlay || this.state.pendingEvent?.kind !== 'relicPick') return;
+    this.state = resolveRelicPick(this.state, pick, replace);
+    this.refreshStats();
+    this.inOverlay = false;
+    if (!this.checkOverlays()) this.paused = false;
+  }
+
+  /** Açılması gereken olay/kalıntı kartı varsa açar; açtıysa true. */
+  private checkOverlays(): boolean {
+    if (this.ended || this.inLevelUp || this.inOverlay) return this.inLevelUp || this.inOverlay;
+    if (!this.state.pendingEvent) {
+      const t = dueEvent(this.state);
+      if (t === null) return false;
+      this.state = openEvent(this.state, t);
+    }
+    this.inOverlay = true;
+    this.paused = true;
+    this.joyOrigin = null;
+    this.joyBase.setVisible(false);
+    this.joyKnob.setVisible(false);
+    this.emitHud();
+    const pe = this.state.pendingEvent!;
+    if (pe.kind === 'event') this.opts.onEvent(this.getState());
+    else this.opts.onRelicPick(pe.options, this.getState());
+    return true;
   }
 
   reroll(): void {
-    if (!this.inLevelUp || this.state.rerollsLeft <= 0) return;
+    if (!this.inLevelUp || this.state.rerollsLeft <= 0 || this.stats.rerollsDisabled) return;
     this.state = { ...this.state, rerollsLeft: this.state.rerollsLeft - 1 };
     this.opts.onLevelUp(this.rollChoices(), this.getState());
   }
@@ -221,6 +292,8 @@ export class RunScene extends Phaser.Scene {
     this.ctx.player.x = this.player.x;
     this.ctx.player.y = this.player.y;
     this.ctx.stats = this.stats;
+    this.ctx.evolved = this.state.evolved;
+    this.ctx.relics = this.state.relics;
     for (const [id, b] of this.behaviors) {
       this.ctx.level = this.state.skills[id] ?? 1;
       b.update(dt, this.ctx);
@@ -229,7 +302,11 @@ export class RunScene extends Phaser.Scene {
 
     this.updateSparks(dt);
     this.updatePuffs(dt);
-    if (this.stats.regen > 0) this.state.hp = Math.min(this.stats.maxHp, this.state.hp + this.stats.regen * dt);
+    if (this.stats.regen > 0 && !this.stats.regenDisabled) this.state.hp = Math.min(this.stats.maxHp, this.state.hp + this.stats.regen * dt);
+    if (this.stats.hpDrainPerSec > 0) this.state.hp -= this.stats.hpDrainPerSec * dt;
+    this.updateElite();
+    this.chainFade = Math.max(0, this.chainFade - dt);
+    this.chainGfx.setAlpha(this.chainFade / 0.2);
     this.invuln = Math.max(0, this.invuln - dt);
     if (this.state.hp <= 0) { this.endRun(false); return; }
 
@@ -242,13 +319,16 @@ export class RunScene extends Phaser.Scene {
     this.autosaveAcc += dt;
     if (this.autosaveAcc >= 5) { this.autosaveAcc = 0; this.opts.onAutosave(this.getState()); }
 
-    if (this.state.pendingLevelUps > 0 && !this.inLevelUp) this.openLevelUp();
+    if (this.state.pendingLevelUps > 0 && !this.inLevelUp && !this.inOverlay) this.openLevelUp();
+    else this.checkOverlays();
   }
 
   // ---- parçalar ----
 
   private refreshStats(): void {
-    this.stats = this.opts.statsFor ? this.opts.statsFor(this.state) : this.opts.stats;
+    this.stats = computeRunStats(this.opts.stats, this.state);
+    if (this.stats.rerollsDisabled) this.state = { ...this.state, rerollsLeft: 0 };
+    if (this.ctx) this.ctx.stats = this.stats;
   }
 
   private syncBehaviors(): void {
@@ -298,7 +378,7 @@ export class RunScene extends Phaser.Scene {
     const y = this.player.y + Math.sin(a) * SPAWN_DISTANCE;
     let e = this.enemies.find(en => !en.alive);
     if (!e) {
-      e = { id: 0, def, hp: 0, maxHp: 0, damage: 0, x, y, radius: 0, shootCd: 0, flash: 0, img: this.add.image(x, y, type).setDepth(4), alive: false };
+      e = { id: 0, def, hp: 0, maxHp: 0, damage: 0, x, y, radius: 0, shootCd: 0, flash: 0, burnUntil: 0, dazzleUntil: 0, elite: false, img: this.add.image(x, y, type).setDepth(4), mark: null, outline: null, alive: false };
       this.enemies.push(e);
     }
     this.byId.delete(e.id);
@@ -313,6 +393,11 @@ export class RunScene extends Phaser.Scene {
     e.shootCd = def.ranged?.cooldownSec ?? 0;
     e.alive = true;
     e.flash = 0;
+    e.burnUntil = 0;
+    e.dazzleUntil = 0;
+    e.elite = false;
+    e.outline?.setVisible(false);
+    e.mark?.setVisible(false);
     e.img.setTexture(type).setPosition(x, y).clearTint().setScale(PIXEL).setVisible(true).setAlpha(1).setDepth(def.isBoss ? 6 : 4);
     return e;
   }
@@ -331,7 +416,7 @@ export class RunScene extends Phaser.Scene {
       const e = this.enemies[i]!;
       if (!e.alive) continue;
       const rr = r + e.radius;
-      if ((e.x - x) ** 2 + (e.y - y) ** 2 <= rr * rr) out.push({ id: e.id, x: e.x, y: e.y });
+      if ((e.x - x) ** 2 + (e.y - y) ** 2 <= rr * rr) out.push(this.ref(e));
     }
     return out;
   }
@@ -344,21 +429,132 @@ export class RunScene extends Phaser.Scene {
       const d = (e.x - x) ** 2 + (e.y - y) ** 2;
       if (d < bestD) { bestD = d; best = e; }
     }
-    return best ? { id: best.id, x: best.x, y: best.y } : null;
+    return best ? this.ref(best) : null;
   }
 
-  private damageEnemy(id: number, amount: number): void {
+  private ref(e: Enemy): EnemyRef {
+    const now = this.state.elapsedSec;
+    return { id: e.id, x: e.x, y: e.y, burning: e.burnUntil > now, dazzled: e.dazzleUntil > now };
+  }
+
+  private info(e: Enemy): TargetInfo {
+    const now = this.state.elapsedSec;
+    return { burning: e.burnUntil > now, dazzled: e.dazzleUntil > now, elite: e.elite, boss: e.def.isBoss };
+  }
+
+  private combatCtx(): CombatCtx {
+    return { stats: this.stats, relics: this.state.relics, evolved: this.state.evolved };
+  }
+
+  /** Bir yetenek isabeti: kurallar core/run/combat'ta çözülür, burada uygulanır. */
+  private hitEnemy(id: number, baseDamage: number, source: SkillId): void {
+    const e = this.byId.get(id);
+    if (!e || !e.alive) return;
+    this.applyEffects(resolveHit(this.combatCtx(), { source, baseDamage, targetId: id, target: this.info(e) }));
+  }
+
+  private applyEffects(fx: Effect[]): void {
+    const now = this.state.elapsedSec;
+    for (const f of fx) {
+      switch (f.type) {
+        case 'damage': this.damageEnemy(f.targetId, f.amount, f.source); break;
+        case 'status': {
+          const e = this.byId.get(f.targetId);
+          if (!e || !e.alive) break;
+          if (f.status === 'burn') e.burnUntil = Math.max(e.burnUntil, now + f.durationSec);
+          else e.dazzleUntil = Math.max(e.dazzleUntil, now + f.durationSec);
+          break;
+        }
+        case 'explode': {
+          flash(this, f.x, f.y, f.radius, theme.player.light, 260, 2);
+          for (const r of this.enemiesNear(f.x, f.y, f.radius)) {
+            const e = this.byId.get(r.id);
+            if (!e) continue;
+            if (f.status === 'dazzle') e.dazzleUntil = Math.max(e.dazzleUntil, now + STATUS.dazzle.durationSec * this.stats.dazzleDurationMult);
+            this.damageEnemy(r.id, f.damage * this.stats.damageMult * damageMultiplier(this.stats, this.state.relics, 'explode', this.info(e)), 'explode');
+          }
+          break;
+        }
+        case 'heal': this.state.hp = Math.min(this.stats.maxHp, this.state.hp + f.amount); break;
+        case 'spreadBurn': {
+          const n = this.nearestEnemy(f.x, f.y, 120);
+          const e = n ? this.byId.get(n.id) : undefined;
+          if (e) e.burnUntil = Math.max(e.burnUntil, now + STATUS.burn.durationSec);
+          break;
+        }
+        case 'sparks':
+          for (let i = 0; i < f.count; i++) this.dropSpark(f.x + (this.rng.next() - 0.5) * 20, f.y + (this.rng.next() - 0.5) * 20, 1);
+          break;
+      }
+    }
+  }
+
+  private damageEnemy(id: number, amount: number, source: DamageSource): void {
     const e = this.byId.get(id);
     if (!e || !e.alive) return;
     e.hp -= amount;
     if (amount >= 3 && e.flash <= 0) { e.flash = 0.07; e.img.setTintFill(0xffe7a3); }
     if (e.hp > 0) return;
+    const target = this.info(e);
     e.alive = false;
     e.img.setVisible(false);
-    this.puff(e.x, e.y, e.def.isBoss ? 6 : e.radius / 8);
+    e.mark?.setVisible(false);
+    e.outline?.setVisible(false);
+    this.puff(e.x, e.y, e.def.isBoss ? 6 : (e.radius / 8) * (e.elite ? 1.5 : 1));
     this.state.kills += 1;
-    if (e.def.xpValue > 0) this.dropSpark(e.x, e.y, e.def.xpValue);
+    if (e.def.xpValue > 0) this.dropSpark(e.x, e.y, e.def.xpValue * (e.elite ? 5 : 1));
+    if (e === this.eliteEnemy) {
+      this.eliteEnemy = null;
+      this.state = onEliteKilled(this.state, this.rng, this.opts.accountLevel);
+    }
+    this.applyEffects(resolveKill(this.combatCtx(), { x: e.x, y: e.y, source, target }));
     if (e.def.isBoss) { this.boss = null; this.endRun(true); }
+  }
+
+  private spawnElite(type: EnemyId, hpRatio: number): void {
+    const e = this.spawnEnemy(type);
+    e.elite = true;
+    e.maxHp *= EVENTS.eliteHpMult;
+    e.hp = Math.max(1, e.maxHp * hpRatio);
+    e.radius *= EVENTS.eliteScale;
+    e.damage *= 1.5;
+    e.img.setScale(PIXEL * EVENTS.eliteScale).setDepth(5);
+    if (!e.outline) e.outline = this.add.image(e.x, e.y, type).setDepth(4.5);
+    e.outline.setTexture(type).setTintFill(0xf0a040).setScale(PIXEL * EVENTS.eliteScale * 1.12).setVisible(true);
+    this.eliteEnemy = e;
+  }
+
+  private updateElite(): void {
+    const before = this.state.elite;
+    this.state = expireElite(this.state);
+    if (before && !this.state.elite && this.eliteEnemy) {
+      // Süre doldu: elit sise karışır, ceza yok.
+      const e = this.eliteEnemy;
+      e.alive = false; e.img.setVisible(false); e.outline?.setVisible(false); e.mark?.setVisible(false);
+      this.puff(e.x, e.y, 4);
+      this.eliteEnemy = null;
+    }
+  }
+
+  /** Fırtına Çekirdeği: küçük zincir, şimşeğin seviye 1 hasarıyla. */
+  private miniChain(from: EnemyRef, jumps: number): void {
+    const range = evolvedParam('chainLightning', 'range', 1, []) * this.stats.areaMult;
+    const dmg = evolvedParam('chainLightning', 'damage', 1, []);
+    const hit = new Set<number>([from.id]);
+    let cur: EnemyRef | null = from;
+    this.chainGfx.clear().lineStyle(PIXEL, 0xb6ece6, 1).beginPath().moveTo(from.x, from.y);
+    for (let i = 0; i < jumps && cur; i++) {
+      const c: EnemyRef = cur;
+      const next = this.enemiesNear(c.x, c.y, range).filter(e => !hit.has(e.id))
+        .reduce<EnemyRef | null>((b, e) => (!b || (e.x - c.x) ** 2 + (e.y - c.y) ** 2 < (b.x - c.x) ** 2 + (b.y - c.y) ** 2 ? e : b), null);
+      if (!next) break;
+      hit.add(next.id);
+      this.chainGfx.lineTo(next.x, next.y);
+      this.hitEnemy(next.id, dmg, 'chainLightning');
+      cur = next;
+    }
+    this.chainGfx.strokePath();
+    this.chainFade = 0.2;
   }
 
   private puff(x: number, y: number, size: number): void {
@@ -410,9 +606,12 @@ export class RunScene extends Phaser.Scene {
       }
       const ranged = e.def.ranged;
       const keepDistance = ranged && dist < ranged.range * 0.8;
+      const now = this.state.elapsedSec;
+      const dazzled = e.dazzleUntil > now, burning = e.burnUntil > now;
       if (!keepDistance) {
-        e.x += (dx / dist) * e.def.speed * dt;
-        e.y += (dy / dist) * e.def.speed * dt;
+        const speed = e.def.speed * this.stats.enemySpeedMult * (dazzled ? 1 - STATUS.dazzle.slow : 1);
+        e.x += (dx / dist) * speed * dt;
+        e.y += (dy / dist) * speed * dt;
       }
       if (ranged) {
         e.shootCd -= dt;
@@ -423,8 +622,15 @@ export class RunScene extends Phaser.Scene {
       }
       const step = e.def.isBoss ? 0 : (Math.floor(this.clock * 6 + e.id) % 2) * PIXEL * 0.5;
       e.img.setPosition(Math.round(e.x), Math.round(e.y - step)).setFlipX(dx < 0);
+      if (e.outline) e.outline.setPosition(e.img.x, e.img.y).setFlipX(dx < 0);
       if (e.flash > 0) { e.flash -= dt; if (e.flash <= 0) e.img.clearTint(); }
+      if (e.flash <= 0) { if (dazzled) e.img.setTint(0xe6d8b8); else e.img.clearTint(); }
+      if (burning) {
+        if (!e.mark) e.mark = this.add.image(0, 0, TEX.burnMark).setScale(PIXEL).setDepth(6);
+        e.mark.setVisible(true).setPosition(e.img.x, e.img.y - e.radius - 6);
+      } else e.mark?.setVisible(false);
       if (dist < e.radius + PLAYER_RADIUS) this.hurtPlayer(e.damage);
+      if (burning) this.damageEnemy(e.id, burnTickDamage(this.combatCtx(), dt) * damageMultiplier(this.stats, this.state.relics, 'burn', this.info(e)), 'burn');
     }
   }
 
@@ -451,8 +657,11 @@ export class RunScene extends Phaser.Scene {
 
   private hurtPlayer(amount: number): void {
     if (this.invuln > 0) return;
-    this.state.hp -= amount;
+    const r = absorbHit(this.state, this.state.elapsedSec, amount);
+    this.state = r.state;
+    this.state.hp -= r.damage;
     this.invuln = INVULN_SEC;
+    if (r.damage === 0) { this.player.setTintFill(0xb6ece6); this.time.delayedCall(120, () => this.player.clearTint()); }
     this.opts.onHaptic?.('hurt');
     this.player.setAlpha(0.4);
     this.time.delayedCall(INVULN_SEC * 1000, () => this.player.setAlpha(1));
@@ -474,12 +683,13 @@ export class RunScene extends Phaser.Scene {
         s.alive = false;
         s.img.setVisible(false);
         this.state = addRunXp(this.state, s.value * this.stats.xpGainMult);
+        this.applyEffects(resolvePickup(this.combatCtx(), this.rng, { x: s.x, y: s.y }));
       }
     }
   }
 
   private rollChoices(): LevelUpChoice[] {
-    return rollLevelUpChoices(this.state, this.rng, this.opts.unlocked, this.stats.rules.includes('fourChoices') ? 4 : 3);
+    return rollLevelUpChoices(this.state, this.rng, this.opts.unlocked, this.stats.choiceCount, this.stats.maxActives);
   }
 
   private openLevelUp(): void {
@@ -501,6 +711,9 @@ export class RunScene extends Phaser.Scene {
       xpRatio: Math.min(1, this.state.xp / need),
       hpRatio: Math.max(0, this.state.hp / this.stats.maxHp),
       bossHpRatio: this.boss ? Math.max(0, this.boss.hp / this.boss.maxHp) : null,
+      eliteHpRatio: this.eliteEnemy ? Math.max(0, this.eliteEnemy.hp / this.eliteEnemy.maxHp) : null,
+      relics: [...this.state.relics],
+      curses: [...this.state.curses],
     });
   }
 

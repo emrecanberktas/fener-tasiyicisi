@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import type { EventChoice } from '../core/run/events';
 import type { LevelUpChoice } from '../core/run/runState';
+import type { RelicId } from '../data/types';
 import { RunScene, type RunOptions } from './RunScene';
 import { watchVisibility } from './visibility';
 
@@ -11,6 +13,8 @@ export interface RunHandle {
   chooseLevelUp(c: LevelUpChoice): void;
   reroll(): void;
   forfeit(): void;
+  chooseEvent(c: EventChoice): void;
+  chooseRelic(pick: RelicId | null, replace?: RelicId): void;
   destroy(): void;
 }
 
@@ -39,6 +43,8 @@ export function startRun(container: HTMLElement, opts: RunOptions): RunHandle {
     chooseLevelUp: c => scene.chooseLevelUp(c),
     reroll: () => scene.reroll(),
     forfeit: () => scene.forfeit(),
+    chooseEvent: c => scene.chooseEvent(c),
+    chooseRelic: (pick, replace) => scene.chooseRelic(pick, replace),
     destroy: () => {
       stopWatching();
       game.destroy(true);
