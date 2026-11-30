@@ -26,7 +26,7 @@ Bu oyun, o gelişim hissini bu yükler olmadan vermek için var. Oyun ticari de�
 - Tek başparmakla, dikey ekranda, rahatça oynanabilmesi.
 - Her oturumda hissedilir bir gelişim olması: "biraz daha güçlendim".
 - 5-10 dakikalık turlar. Tur her an yarıda bırakılabilmeli ve kaldığı yerden devam etmeli.
-- Kafa yormadan oynanabilmesi, ama tekdüze olmaması. Çeşitlilik düşünmekten değil, **sürprizden** gelmeli: rastgele yetenek kombinasyonları, eşya düşmesi.
+- ~~Kafa yormadan oynanabilmesi~~ → **2026-11-30'da değişti:** derinlik rahatlıktan önemli, gerekirse düşündürsün. Bkz. `2026-11-30-derinlik-design.md`.
 - Offline iken de ilerleme: idle birikim.
 - "Şimdi neyi geliştirmeliyim?" sorusunun her zaman tek ve net bir cevabı olması.
 
