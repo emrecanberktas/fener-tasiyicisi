@@ -1,5 +1,6 @@
 import { SKILLS } from '../../data/skills';
 import type { CurseId, EnemyId, EvolutionId, PlayerStats, RelicId, SkillId } from '../../data/types';
+import { maybeCurseChoice } from './curses';
 import { eligibleEvolutions } from './evolutions';
 import { createRng, type Rng } from '../rng';
 
@@ -45,6 +46,7 @@ export type PendingEvent = { kind: 'event' } | { kind: 'relicPick'; options: Rel
 export type LevelUpChoice =
   | { type: 'skill'; skillId: SkillId; newLevel: number }
   | { type: 'evolve'; skillId: SkillId; evolution: EvolutionId }
+  | { type: 'curse'; curseId: CurseId }
   | { type: 'fallback'; kind: 'heal' | 'kor' };
 
 export function createRunState(seed: number, zoneIndex: number, stats: PlayerStats, unlocked: SkillId[]): RunState {
@@ -95,12 +97,18 @@ export function rollLevelUpChoices(state: RunState, rng: Rng, unlocked: SkillId[
   while (picked.length < count && eligible.length > 0) {
     picked.push(eligible.splice(rng.int(0, eligible.length - 1), 1)[0]!);
   }
+  // Lanet, en az iki normal seçenek varsa sonuncusunun yerine geçer (tek seçenek hiç silinmez).
+  if (picked.length >= 2) {
+    const curse = maybeCurseChoice(state, rng);
+    if (curse) picked[picked.length - 1] = { type: 'curse', curseId: curse };
+  }
   return [...evolutions, ...picked];
 }
 
 export function applyLevelUpChoice(state: RunState, choice: LevelUpChoice, stats: PlayerStats): { state: RunState; bonusKor: number } {
   const next = { ...state, pendingLevelUps: Math.max(0, state.pendingLevelUps - 1) };
   if (choice.type === 'skill') return { state: { ...next, skills: { ...next.skills, [choice.skillId]: choice.newLevel } }, bonusKor: 0 };
+  if (choice.type === 'curse') return { state: { ...next, curses: [...(next.curses ?? []), choice.curseId] }, bonusKor: 0 };
   if (choice.type === 'evolve') return { state: { ...next, evolved: [...(next.evolved ?? []), choice.skillId] }, bonusKor: 0 };
   if (choice.kind === 'heal') return { state: { ...next, hp: Math.min(stats.maxHp, next.hp + stats.maxHp * FALLBACK_HEAL_RATIO) }, bonusKor: 0 };
   return { state: { ...next, bonusKor: (next.bonusKor ?? 0) + FALLBACK_KOR }, bonusKor: FALLBACK_KOR };

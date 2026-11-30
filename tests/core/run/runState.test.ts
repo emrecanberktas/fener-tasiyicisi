@@ -26,7 +26,7 @@ test('tek seferde çok XP birden çok seviye kartı kuyruğa alır', () => {
 test('seçimler tekrarsız ve istenen sayıda', () => {
   const ch = rollLevelUpChoices(base, createRng(4), unlocked, 4);
   expect(ch).toHaveLength(4);
-  const keys = ch.map(c => (c.type === 'fallback' ? c.kind : c.skillId));
+  const keys = ch.map(c => (c.type === 'fallback' ? c.kind : c.type === 'curse' ? c.curseId : c.skillId));
   expect(new Set(keys).size).toBe(4);
 });
 test('sahip olunan yetenek bir üst seviyeyle önerilir, kilitli olan önerilmez', () => {
