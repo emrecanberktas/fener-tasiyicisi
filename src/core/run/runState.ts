@@ -76,7 +76,7 @@ export function addRunXp(state: RunState, amount: number): RunState {
   return { ...state, level, xp, pendingLevelUps };
 }
 
-export function rollLevelUpChoices(state: RunState, rng: Rng, unlocked: SkillId[], count: 3 | 4): LevelUpChoice[] {
+export function rollLevelUpChoices(state: RunState, rng: Rng, unlocked: SkillId[], count: 3 | 4, maxActives: number = MAX_ACTIVE): LevelUpChoice[] {
   const owned = Object.keys(state.skills) as SkillId[];
   const activeCount = owned.filter(id => SKILLS[id].kind === 'active').length;
   const passiveCount = owned.length - activeCount;
@@ -86,7 +86,7 @@ export function rollLevelUpChoices(state: RunState, rng: Rng, unlocked: SkillId[
     if (lv >= SKILLS[id].maxLevel || (state.evolved ?? []).includes(id)) continue;
     if (lv === 0) {
       const kind = SKILLS[id].kind;
-      if (kind === 'active' && activeCount >= MAX_ACTIVE) continue;
+      if (kind === 'active' && activeCount >= maxActives) continue;
       if (kind === 'passive' && passiveCount >= MAX_PASSIVE) continue;
     }
     eligible.push({ type: 'skill', skillId: id, newLevel: lv + 1 });
