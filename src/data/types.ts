@@ -63,3 +63,11 @@ export interface PlayerStats {
   pickupRangeMult: number;
   rules: RuleId[];
 }
+
+export type Element = 'light' | 'fire' | 'storm';
+export type StatusId = 'burn' | 'dazzle';
+export type EvolutionId = 'sunCircle' | 'emberStorm' | 'stormPath' | 'eternalHearth' | 'prismSpear' | 'supernova';
+export type RelicId =
+  | 'narrowWick' | 'emberOath' | 'burningHand' | 'mistCompass' | 'heavyLantern' | 'glassShield' | 'coldLight' | 'fireBond'
+  | 'stormCore' | 'ashVeil' | 'loneLight' | 'amberHeart' | 'lastBreath' | 'spiritHunter' | 'sparkCycle' | 'deepWick';
+export type CurseId = 'bloodEmber' | 'closingMist' | 'heavyStep' | 'hungryFlame';

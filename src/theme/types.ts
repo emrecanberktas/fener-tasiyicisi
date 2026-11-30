@@ -1,4 +1,4 @@
-import type { EnemyId, GearSlot, SkillId, StatKey } from '../data/types';
+import type { CurseId, EnemyId, EvolutionId, GearSlot, RelicId, SkillId, StatKey } from '../data/types';
 
 export interface Theme {
   name: string;
@@ -12,4 +12,8 @@ export interface Theme {
   treeNodes: Record<string, string>;
   ui: Record<string, string>;
   player: { color: number; light: number };
+  evolutions: Record<EvolutionId, { name: string; desc: string }>;
+  relics: Record<RelicId, { name: string; desc: string }>;
+  curses: Record<CurseId, { name: string; gain: string; cost: string }>;
+  events: Record<'elite' | 'altar' | 'pass', { name: string; desc: string }>;
 }
