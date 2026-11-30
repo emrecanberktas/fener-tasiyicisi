@@ -8,6 +8,8 @@ import { createHud } from '../ui/screens/hud';
 import { showLevelUp } from '../ui/screens/levelUp';
 import { showPausePanel } from '../ui/screens/pause';
 import { showRunEnd } from '../ui/screens/runEnd';
+import { showEventCard } from '../ui/screens/eventCard';
+import { showRelicPick } from '../ui/screens/relicPick';
 import type { FinishedRun } from './runFlow';
 import { vibrate } from './haptics';
 import { completeRun } from './actions';
@@ -58,9 +60,18 @@ export const renderRun: ScreenRenderer = (root, ctx, params) => {
   run = startRun(gameEl, {
     state, stats, unlocked,
     accountLevel: save.account.level,
-    // Geçici (Görev 12'de olay ve kalıntı kartlarıyla değişecek): olayı geç, kalıntı seçimini atla.
-    onEvent: () => setTimeout(() => run?.chooseEvent('pass'), 0),
-    onRelicPick: () => setTimeout(() => run?.chooseRelic(null), 0),
+    onEvent: () => {
+      closeOverlay();
+      levelUpOpen = true;
+      const close = showEventCard(root, { onChoose: c => { closeOverlay(); closeOverlay = () => {}; run?.chooseEvent(c); } });
+      closeOverlay = () => { close(); levelUpOpen = false; };
+    },
+    onRelicPick: (options, cur) => {
+      closeOverlay();
+      levelUpOpen = true;
+      const close = showRelicPick(root, options, cur.relics, { onPick: (id, replace) => { closeOverlay(); closeOverlay = () => {}; run?.chooseRelic(id, replace); } });
+      closeOverlay = () => { close(); levelUpOpen = false; };
+    },
     perf: new URLSearchParams(location.search).get('perf') === '1',
     onHud: hs => hud.update(hs),
     onLevelUp: (choices, cur) => {

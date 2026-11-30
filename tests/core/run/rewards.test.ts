@@ -35,3 +35,7 @@ test('son bölgenin boss u unlockedIndex i 2 de tutar', () => {
   const s0 = { ...createDefaultSave(0), zones: { unlockedIndex: 2, bossesDefeated: [0, 1] } };
   expect(applyRunRewards(s0, r, computeRunRewards(r, createRng(1), id)).save.zones).toEqual({ unlockedIndex: 2, bossesDefeated: [0, 1, 2] });
 });
+
+test('Kül Örtüsü tur sonu Koru çarpar', () => {
+  expect(computeRunRewards(res({ korMult: 1.5 }), createRng(1), id).kor).toBe(Math.floor(250 * 1.5));
+});

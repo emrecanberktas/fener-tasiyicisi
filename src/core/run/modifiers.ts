@@ -23,6 +23,10 @@ export interface RunStats extends PlayerStats {
 
 export interface TargetInfo { burning: boolean; dazzled: boolean; elite: boolean; boss: boolean }
 
+/** Tur sonu Kor çarpanı (kalıntılardan). */
+export const korMultiplier = (relics: readonly RelicId[]): number =>
+  relics.includes('ashVeil') ? RELIC_VALUES.ashVeil.kor : 1;
+
 export function computeRunStats(base: PlayerStats, state: Pick<RunState, 'skills' | 'relics' | 'curses'>): RunStats {
   const s: RunStats = {
     ...runStats(base, state.skills),

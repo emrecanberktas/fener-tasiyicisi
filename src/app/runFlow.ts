@@ -2,6 +2,7 @@ import { applyQuestEvents, type QuestEvent } from '../core/quests';
 import type { Rng } from '../core/rng';
 import { applyRunRewards, computeRunRewards, type RunResult, type RunRewards } from '../core/run/rewards';
 import type { RunState } from '../core/run/runState';
+import { korMultiplier } from '../core/run/modifiers';
 import type { Quest, SaveData } from '../core/save/schema';
 import type { GearItem, SkillId } from '../data/types';
 
@@ -22,5 +23,6 @@ export function finishRun(save: SaveData, result: RunResult, rng: Rng, newId: ()
 
 /** Yarım kalan turu ölüm gibi bitirirken kullanılır. */
 export function resultFromState(s: RunState): RunResult {
-  return { zoneIndex: s.zoneIndex, survivedSec: Math.floor(s.elapsedSec), kills: s.kills, bossDefeated: false, skills: { ...s.skills }, bonusKor: s.bonusKor ?? 0 };
+  return { zoneIndex: s.zoneIndex, survivedSec: Math.floor(s.elapsedSec), kills: s.kills, bossDefeated: false, skills: { ...s.skills }, bonusKor: s.bonusKor ?? 0,
+    relics: [...(s.relics ?? [])], evolved: [...(s.evolved ?? [])], korMult: korMultiplier(s.relics ?? []) };
 }

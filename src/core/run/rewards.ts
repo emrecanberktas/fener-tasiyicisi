@@ -27,7 +27,8 @@ export const LAST_ZONE = 2;
 export function computeRunRewards(result: RunResult, rng: Rng, newId: () => string): RunRewards {
   const m = zoneMult(result.zoneIndex);
   const kor = Math.floor(
-    Math.floor(result.kills * 0.5 * m) + Math.floor(result.survivedSec / 60) * 10 * m + result.bonusKor + (result.bossDefeated ? BOSS_KOR * m : 0),
+    (Math.floor(result.kills * 0.5 * m) + Math.floor(result.survivedSec / 60) * 10 * m + result.bonusKor + (result.bossDefeated ? BOSS_KOR * m : 0))
+    * (result.korMult ?? 1),
   );
   const gear: GearItem[] = [];
   const drops = 1 + Math.floor(result.survivedSec / 120);

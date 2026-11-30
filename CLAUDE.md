@@ -3,21 +3,21 @@
 Tek elle, dikey ekranda oynanan kişisel mobil oyun: survivor-like tur + kalıcı RPG gelişimi + offline idle.
 TypeScript (strict) · Phaser 3 · Vite · Vitest/happy-dom · PWA. Arayüz dili Türkçe.
 
-- Tasarım (bağlayıcı): `docs/superpowers/specs/2026-11-27-fener-tasiyicisi-design.md`
+- Tasarım (bağlayıcı): `docs/superpowers/specs/2026-11-27-fener-tasiyicisi-design.md` + `2026-11-30-derinlik-design.md` (etkileşimler, evrimler, kalıntılar, olaylar)
 - Plan ve verilen kararlar: `docs/superpowers/plans/`, `docs/superpowers/progress.md`
 - Ayrıntılı kurallar: `.claude/rules/*.md` — işe başlamadan ilgili olanı oku.
 
 ## Komutlar
 - `npm test` — tüm testler (her değişiklikten sonra yeşil olmalı)
 - `npx tsc --noEmit` — tip denetimi
-- `npm run dev` — telefondan `http://<ip>:5173/`; `/art.html` sprite önizleme; `?perf=1` 300 düşmanlı tur
+- `npm run dev` — telefondan `http://<ip>:5173/`; `/art.html` sprite önizleme; `?perf=1` 300 düşmanlı tur; `?evt=1` turu ilk olaydan hemen önce başlatır
 - `npm run build` — PWA çıktısı (`dist/`)
 - `npm run icons` — `public/icon.svg`'den PWA ikonları
 
 ## Katmanlar (kısaca)
 | Klasör | Ne | Phaser? |
 |---|---|---|
-| `src/core/` | Oyunun tüm kuralları: kayıt, gelişim, idle, görevler, tur durumu, ödüller | Hayır, saf TS |
+| `src/core/` | Oyunun tüm kuralları: kayıt, gelişim, idle, görevler, tur durumu, ödüller; `core/run/` altında olay→etki (`combat.ts`), kalıntı, lanet, evrim, olay | Hayır, saf TS |
 | `src/data/` | Sayısal tablolar (yetenekler, düşmanlar, ağaç, bölgeler) | Hayır |
 | `src/theme/` | Görünen her metin ve renk, kimlik → içerik | Hayır |
 | `src/art/` | Pixel sprite ızgaraları, palet, SVG/canvas çizim | Hayır |

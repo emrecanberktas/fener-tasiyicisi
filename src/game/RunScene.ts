@@ -224,6 +224,7 @@ export class RunScene extends Phaser.Scene {
     this.state = onLevelUpHeal(this.state, this.stats);
     this.syncBehaviors();
     this.inLevelUp = false;
+    this.opts.onAutosave(this.getState());
     if (this.state.pendingLevelUps > 0) this.openLevelUp();
     else if (!this.checkOverlays()) this.paused = false;
   }
@@ -234,6 +235,7 @@ export class RunScene extends Phaser.Scene {
     this.state = r.state;
     if (r.spawnElite) this.spawnElite(r.spawnElite, 1);
     this.inOverlay = false;
+    this.opts.onAutosave(this.getState());
     if (this.state.pendingLevelUps > 0) this.openLevelUp();
     else if (!this.checkOverlays()) this.paused = false;
   }
@@ -243,6 +245,7 @@ export class RunScene extends Phaser.Scene {
     this.state = resolveRelicPick(this.state, pick, replace);
     this.refreshStats();
     this.inOverlay = false;
+    this.opts.onAutosave(this.getState());
     if (!this.checkOverlays()) this.paused = false;
   }
 
@@ -729,6 +732,9 @@ export class RunScene extends Phaser.Scene {
       bossDefeated,
       skills: { ...this.state.skills },
       bonusKor: this.state.bonusKor ?? 0,
+      relics: [...this.state.relics],
+      evolved: [...this.state.evolved],
+      korMult: this.stats.korMult,
     });
   }
 }

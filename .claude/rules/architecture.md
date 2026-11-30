@@ -15,3 +15,8 @@
   `setTimeout(..., 0)` ile ertele (bkz. router `onEnd`).
 - **Sayılar `src/data/`'da.** Denge değişikliği kod değil veri değişikliğidir; değeri değiştirince
   `tests/data/data.test.ts`'teki kısıtların hâlâ doğru olduğunu kontrol et.
+- **Tur içi etkileşimler olay → etki ile.** Yeni bir kalıntı, evrim ya da durum etkileşimi eklerken
+  `core/run/combat.ts` (`resolveHit`/`resolveKill`/`resolvePickup`) ya da `core/run/modifiers.ts`
+  (`computeRunStats`/`damageMultiplier`) genişletilir ve test edilir. `RunScene` yalnızca dönen
+  `Effect[]`'i uygular. Yetenekler `ctx.damage(e, hamHasar, kaynak)` çağırır; `damageMult` asla
+  yetenek içinde çarpılmaz (iki kez sayılır).
