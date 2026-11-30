@@ -45,3 +45,11 @@ test('ditherDisc merkezde dolu, kenara doğru seyrelir, köşe boş', () => {
   };
   expect(density(0, 5)).toBeGreaterThan(density(10, 14));
 });
+
+import { EVOLUTIONS } from '../../src/data/evolutions';
+import { RELICS } from '../../src/data/relics';
+import { CURSES } from '../../src/data/curses';
+test('her evrim, kalıntı, lanet ve olay seçeneğinin simgesi var', () => {
+  [...Object.keys(EVOLUTIONS), ...Object.keys(RELICS), ...CURSES, 'elite', 'altar', 'pass'].forEach(id => expect(ICONS[id], id).toBeDefined());
+  expect(SPRITES.burnMark).toBeDefined();
+});
