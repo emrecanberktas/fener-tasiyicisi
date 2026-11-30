@@ -1,5 +1,5 @@
 import { SKILLS } from '../../data/skills';
-import type { PlayerStats, SkillId } from '../../data/types';
+import type { CurseId, EnemyId, PlayerStats, RelicId, SkillId } from '../../data/types';
 import { createRng, type Rng } from '../rng';
 
 export const RUN_TARGET_SEC = 480;
@@ -26,7 +26,20 @@ export interface RunState {
   bonusKor: number;
   /** Boss çıktıysa kalan canı (0..1); devam edilen turda boss bu canla döner. */
   bossHpRatio: number | null;
+  relics: RelicId[];
+  curses: CurseId[];
+  /** Evrimleşmiş aktif yetenekler. */
+  evolved: SkillId[];
+  /** Gerçekleşmiş olay saniyeleri. */
+  eventsSeen: number[];
+  pendingEvent: PendingEvent | null;
+  elite: { type: EnemyId; hpRatio: number; expiresAt: number } | null;
+  lastBreathUsed: boolean;
+  /** Cam Kalkan'ın yeniden hazır olacağı tur saniyesi. */
+  shieldReadyAt: number;
 }
+
+export type PendingEvent = { kind: 'event' } | { kind: 'relicPick'; options: RelicId[] };
 
 export type LevelUpChoice =
   | { type: 'skill'; skillId: SkillId; newLevel: number }
@@ -42,6 +55,7 @@ export function createRunState(seed: number, zoneIndex: number, stats: PlayerSta
     seed, zoneIndex, elapsedSec: 0, level: 1, xp: 0, hp: stats.maxHp, kills: 0, skills,
     pendingLevelUps: 0, rerollsLeft: stats.rules.includes('oneReroll') ? 1 : 0, bossSpawned: false, playerX: 0, playerY: 0,
     bonusKor: 0, bossHpRatio: null,
+    relics: [], curses: [], evolved: [], eventsSeen: [], pendingEvent: null, elite: null, lastBreathUsed: false, shieldReadyAt: 0,
   };
 }
 
@@ -99,11 +113,29 @@ export function isRunState(x: unknown): x is RunState {
   // Sonradan eklenen alanlar: eski kayıtlarda olmayabilir.
   if (r.bonusKor !== undefined && !isNum(r.bonusKor)) return false;
   if (r.bossHpRatio !== undefined && r.bossHpRatio !== null && !isNum(r.bossHpRatio)) return false;
+  const strArr = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(x => typeof x === 'string'));
+  const numArr = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(isNum));
+  if (!strArr(r.relics) || !strArr(r.curses) || !strArr(r.evolved) || !numArr(r.eventsSeen)) return false;
+  if (r.lastBreathUsed !== undefined && typeof r.lastBreathUsed !== 'boolean') return false;
+  if (r.shieldReadyAt !== undefined && !isNum(r.shieldReadyAt)) return false;
+  if (r.pendingEvent !== undefined && r.pendingEvent !== null) {
+    const pe = r.pendingEvent as Record<string, unknown>;
+    if (pe.kind !== 'event' && !(pe.kind === 'relicPick' && strArr(pe.options) && pe.options !== undefined)) return false;
+  }
+  if (r.elite !== undefined && r.elite !== null) {
+    const el = r.elite as Record<string, unknown>;
+    if (typeof el.type !== 'string' || !isNum(el.hpRatio) || !isNum(el.expiresAt)) return false;
+  }
   if (typeof r.skills !== 'object' || r.skills === null) return false;
   return Object.entries(r.skills).every(([k, v]) => k in SKILLS && isNum(v));
 }
 
 /** Eski kayıtlardan gelen turu güncel alanlarla tamamlar. */
 export function normalizeRunState(s: RunState): RunState {
-  return { ...s, bonusKor: s.bonusKor ?? 0, bossHpRatio: s.bossHpRatio ?? null };
+  return {
+    ...s,
+    bonusKor: s.bonusKor ?? 0, bossHpRatio: s.bossHpRatio ?? null,
+    relics: s.relics ?? [], curses: s.curses ?? [], evolved: s.evolved ?? [], eventsSeen: s.eventsSeen ?? [],
+    pendingEvent: s.pendingEvent ?? null, elite: s.elite ?? null, lastBreathUsed: s.lastBreathUsed ?? false, shieldReadyAt: s.shieldReadyAt ?? 0,
+  };
 }

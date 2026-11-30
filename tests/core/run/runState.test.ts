@@ -80,3 +80,24 @@ test('yeni alanlar başlangıçta boş, eski kayıttaki tur da kabul edilir', ()
   delete legacy.bonusKor; delete legacy.bossHpRatio;
   expect(isRunState(legacy)).toBe(true);
 });
+
+import { normalizeRunState } from '../../../src/core/run/runState';
+test('derinlik alanları başlangıçta varsayılan', () => {
+  expect(base).toMatchObject({ relics: [], curses: [], evolved: [], eventsSeen: [], pendingEvent: null, elite: null, lastBreathUsed: false, shieldReadyAt: 0 });
+});
+test('derinlik alanları olmayan eski tur kabul edilir ve tamamlanır', () => {
+  const legacy: Record<string, unknown> = JSON.parse(JSON.stringify(base));
+  for (const k of ['relics', 'curses', 'evolved', 'eventsSeen', 'pendingEvent', 'elite', 'lastBreathUsed', 'shieldReadyAt']) delete legacy[k];
+  expect(isRunState(legacy)).toBe(true);
+  expect(normalizeRunState(legacy as unknown as RunState)).toMatchObject({ relics: [], curses: [], evolved: [], eventsSeen: [], pendingEvent: null, elite: null, lastBreathUsed: false, shieldReadyAt: 0 });
+});
+test('bozuk derinlik alanı reddedilir', () => {
+  expect(isRunState({ ...base, relics: 'x' })).toBe(false);
+  expect(isRunState({ ...base, pendingEvent: { kind: 'yok' } })).toBe(false);
+});
+test('bekleyen kalıntı seçimi JSON gidiş-dönüşünde korunur', () => {
+  const s: RunState = { ...base, pendingEvent: { kind: 'relicPick', options: ['narrowWick', 'emberOath'] } };
+  const back = JSON.parse(JSON.stringify(s));
+  expect(isRunState(back)).toBe(true);
+  expect(back.pendingEvent).toEqual({ kind: 'relicPick', options: ['narrowWick', 'emberOath'] });
+});
