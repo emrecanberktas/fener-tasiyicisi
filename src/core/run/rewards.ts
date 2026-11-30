@@ -1,5 +1,5 @@
 import { zoneMult } from '../../data/zones';
-import type { GearItem, SkillId } from '../../data/types';
+import type { GearItem, RelicId, SkillId } from '../../data/types';
 import { addAccountXp } from '../progression/account';
 import { addToInventory, rollGear } from '../progression/gear';
 import type { Rng } from '../rng';
@@ -12,6 +12,11 @@ export interface RunResult {
   bossDefeated: boolean;
   skills: Partial<Record<SkillId, number>>;
   bonusKor: number;
+  /** Turun kurgusu (tur sonu ekranı için). */
+  relics?: RelicId[];
+  evolved?: SkillId[];
+  /** Kül Örtüsü gibi tur sonu Kor çarpanı. */
+  korMult?: number;
 }
 
 export interface RunRewards { kor: number; accountXp: number; gear: GearItem[] }

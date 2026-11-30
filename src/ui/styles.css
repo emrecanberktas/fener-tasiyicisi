@@ -253,3 +253,16 @@ button:disabled { cursor: default; }
 .code { width: 100%; padding: 9px; background: var(--ink); color: var(--bone); border: 0; font: 12px ui-monospace, monospace; resize: none; }
 .status { display: grid; gap: 9px; }
 input[type='file'] { color: var(--bone-dim); font: inherit; font-size: 14px; }
+
+/* ---- derinlik ---- */
+.card.evolve { box-shadow: var(--frame-ember), inset 0 var(--p) 0 0 var(--slate-2); }
+.card.evolve .card-title { color: var(--ember); }
+.card-tag { font-size: 13px; color: var(--bone-dim); }
+.card.curse { --c: var(--rust); box-shadow: 0 calc(var(--p) * -1) 0 0 var(--c), 0 var(--p) 0 0 var(--c), calc(var(--p) * -1) 0 0 0 var(--c), var(--p) 0 0 0 var(--c), inset 0 var(--p) 0 0 var(--slate-2); }
+.card.curse .card-title { color: #e8735c; }
+.card .curse-cost { color: #e8735c; }
+.bar-fill.elite { background: repeating-linear-gradient(90deg, var(--ember) 0 9px, var(--rust) 9px 12px); }
+.hud-relics { grid-column: 1 / -1; display: flex; gap: 6px; min-height: 0; }
+.hud-relic { display: grid; place-items: center; width: 30px; height: 30px; background: rgba(13, 16, 22, 0.7); box-shadow: inset 0 0 0 var(--p) var(--slate-2); }
+.hud-relic.curse { box-shadow: inset 0 0 0 var(--p) var(--rust); }
+.event .card-title { color: var(--bone); }
