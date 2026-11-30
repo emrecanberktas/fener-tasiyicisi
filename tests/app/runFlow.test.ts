@@ -22,7 +22,7 @@ test('öldürme görevi tur sonunda ilerler', () => {
 });
 test('yarım turdan sonuç: boss yok, süre tam sayı', () => {
   const st = { ...createRunState(1, 1, { maxHp: 100, regen: 0, damageMult: 1, areaMult: 1, moveSpeedMult: 1, xpGainMult: 1, pickupRangeMult: 1, rules: [] }, ['lightRing']), elapsedSec: 130.7, kills: 55 };
-  expect(resultFromState(st)).toEqual({ zoneIndex: 1, survivedSec: 130, kills: 55, bossDefeated: false, skills: { lightRing: 1 }, bonusKor: 0, relics: [], evolved: [], korMult: 1 });
+  expect(resultFromState(st)).toEqual({ zoneIndex: 1, survivedSec: 130, kills: 55, bossDefeated: false, skills: { lightRing: 1 }, bonusKor: 0, relics: [], evolved: [], evolutions: [], korMult: 1 });
 });
 
 test('yarım turdan sonuç yedek karttan gelen Koru korur', () => {

@@ -19,8 +19,8 @@ test('her aktif yeteneğin türü var, pasiflerin yok', () => {
 test('durum değerleri', () => {
   expect(STATUS).toEqual({ burn: { dps: 4, durationSec: 3 }, dazzle: { slow: 0.4, durationSec: 1.5 } });
 });
-test('6 evrim: aktifler farklı, her biri aktif+pasif eşleşmesi', () => {
-  const evs = Object.values(EVOLUTIONS);
+test('6 tekli evrim: aktifler farklı, her biri aktif+pasif eşleşmesi', () => {
+  const evs = Object.values(EVOLUTIONS).filter(e => !e.consumes);
   expect(evs).toHaveLength(6);
   evs.forEach(e => { expect(SKILLS[e.active].kind).toBe('active'); expect(SKILLS[e.passive].kind).toBe('passive'); });
   expect(new Set(evs.map(e => e.active)).size).toBe(6);

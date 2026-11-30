@@ -169,13 +169,13 @@ export class RunScene extends Phaser.Scene {
       player: { x: this.state.playerX, y: this.state.playerY },
       level: 1,
       stats: this.stats,
-      evolved: this.state.evolved,
+      evolutions: this.state.evolutions,
       relics: this.state.relics,
-      param: (id, key) => evolvedParam(id, key, this.state.skills[id] ?? 1, this.state.evolved),
+      param: (id, key) => evolvedParam(id, key, this.state.skills[id] ?? 1, this.state.evolutions),
       enemiesNear: (x, y, r) => this.enemiesNear(x, y, r),
       nearestEnemy: (x, y, r) => this.nearestEnemy(x, y, r),
       damage: (e, amount, source) => this.hitEnemy(e.id, amount, source),
-      chain: (from, jumps) => this.miniChain(from, jumps),
+      chain: (from, jumps, baseDamage) => this.miniChain(from, jumps, baseDamage),
       scene: this,
     };
     this.syncBehaviors();
@@ -295,7 +295,7 @@ export class RunScene extends Phaser.Scene {
     this.ctx.player.x = this.player.x;
     this.ctx.player.y = this.player.y;
     this.ctx.stats = this.stats;
-    this.ctx.evolved = this.state.evolved;
+    this.ctx.evolutions = this.state.evolutions;
     this.ctx.relics = this.state.relics;
     for (const [id, b] of this.behaviors) {
       this.ctx.level = this.state.skills[id] ?? 1;
@@ -335,6 +335,10 @@ export class RunScene extends Phaser.Scene {
   }
 
   private syncBehaviors(): void {
+    // Birleşmede tüketilen yeteneğin davranışı kalkar.
+    for (const [id, b] of this.behaviors) {
+      if (this.state.skills[id] === undefined) { b.destroy(); this.behaviors.delete(id); }
+    }
     for (const id of Object.keys(this.state.skills) as SkillId[]) {
       if (this.behaviors.has(id)) continue;
       const b = createSkillBehavior(id, this);
@@ -446,7 +450,7 @@ export class RunScene extends Phaser.Scene {
   }
 
   private combatCtx(): CombatCtx {
-    return { stats: this.stats, relics: this.state.relics, evolved: this.state.evolved };
+    return { stats: this.stats, relics: this.state.relics, evolutions: this.state.evolutions };
   }
 
   /** Bir yetenek isabeti: kurallar core/run/combat'ta çözülür, burada uygulanır. */
@@ -540,9 +544,9 @@ export class RunScene extends Phaser.Scene {
   }
 
   /** Fırtına Çekirdeği: küçük zincir, şimşeğin seviye 1 hasarıyla. */
-  private miniChain(from: EnemyRef, jumps: number): void {
+  private miniChain(from: EnemyRef, jumps: number, baseDamage?: number): void {
     const range = evolvedParam('chainLightning', 'range', 1, []) * this.stats.areaMult;
-    const dmg = evolvedParam('chainLightning', 'damage', 1, []);
+    const dmg = baseDamage ?? evolvedParam('chainLightning', 'damage', 1, []);
     const hit = new Set<number>([from.id]);
     let cur: EnemyRef | null = from;
     this.chainGfx.clear().lineStyle(PIXEL, 0xb6ece6, 1).beginPath().moveTo(from.x, from.y);
@@ -734,6 +738,7 @@ export class RunScene extends Phaser.Scene {
       bonusKor: this.state.bonusKor ?? 0,
       relics: [...this.state.relics],
       evolved: [...this.state.evolved],
+      evolutions: [...this.state.evolutions],
       korMult: this.stats.korMult,
     });
   }

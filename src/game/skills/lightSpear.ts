@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { skillParam } from '../../data/skills';
 import { PIXEL, TEX } from '../textures';
 import type { SkillBehavior } from './types';
 
@@ -34,7 +35,7 @@ export function createLightSpear(scene: Phaser.Scene): SkillBehavior {
           const dx = target.x - ctx.player.x, dy = target.y - ctx.player.y;
           const len = Math.hypot(dx, dy) || 1;
           const speed = ctx.param('lightSpear', 'speed');
-          launch(ctx.player.x, ctx.player.y, (dx / len) * speed, (dy / len) * speed, ctx.param('lightSpear', 'pierce'), ctx.evolved.includes('lightSpear'));
+          launch(ctx.player.x, ctx.player.y, (dx / len) * speed, (dy / len) * speed, ctx.param('lightSpear', 'pierce'), ctx.evolutions.includes('prismSpear'));
         } else {
           cd = 0.2;
         }
@@ -49,6 +50,8 @@ export function createLightSpear(scene: Phaser.Scene): SkillBehavior {
           s.hit.add(e.id);
           ctx.damage(e, dmg, 'lightSpear');
           if (ctx.relics.includes('stormCore')) ctx.chain(e, STORM_CORE_JUMPS);
+          // Yıldırım Mızrağı: her isabet, şimşeğin seviye 5 hasarıyla bir zincir başlatır.
+          if (ctx.evolutions.includes('thunderSpear')) ctx.chain(e, ctx.param('lightSpear', 'chainJumps'), skillParam('chainLightning', 'damage', 5));
           // Prizma Mızrağı: ilk isabette ±20° iki mızrak daha.
           if (s.canSplit) {
             s.canSplit = false;

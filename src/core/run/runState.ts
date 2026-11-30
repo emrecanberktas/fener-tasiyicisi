@@ -2,6 +2,7 @@ import { SKILLS } from '../../data/skills';
 import type { CurseId, EnemyId, EvolutionId, PlayerStats, RelicId, SkillId } from '../../data/types';
 import { maybeCurseChoice } from './curses';
 import { eligibleEvolutions } from './evolutions';
+import { EVOLUTIONS, evolutionOf } from '../../data/evolutions';
 import { createRng, type Rng } from '../rng';
 
 export const RUN_TARGET_SEC = 480;
@@ -32,6 +33,8 @@ export interface RunState {
   curses: CurseId[];
   /** Evrimleşmiş aktif yetenekler. */
   evolved: SkillId[];
+  /** Seçilen evrim ve birleşmeler. */
+  evolutions: EvolutionId[];
   /** Gerçekleşmiş olay saniyeleri. */
   eventsSeen: number[];
   pendingEvent: PendingEvent | null;
@@ -59,7 +62,7 @@ export function createRunState(seed: number, zoneIndex: number, stats: PlayerSta
     seed, zoneIndex, elapsedSec: 0, level: 1, xp: 0, hp: stats.maxHp, kills: 0, skills,
     pendingLevelUps: 0, rerollsLeft: stats.rules.includes('oneReroll') ? 1 : 0, bossSpawned: false, playerX: 0, playerY: 0,
     bonusKor: 0, bossHpRatio: null,
-    relics: [], curses: [], evolved: [], eventsSeen: [], pendingEvent: null, elite: null, lastBreathUsed: false, shieldReadyAt: 0,
+    relics: [], curses: [], evolved: [], evolutions: [], eventsSeen: [], pendingEvent: null, elite: null, lastBreathUsed: false, shieldReadyAt: 0,
   };
 }
 
@@ -109,7 +112,12 @@ export function applyLevelUpChoice(state: RunState, choice: LevelUpChoice, stats
   const next = { ...state, pendingLevelUps: Math.max(0, state.pendingLevelUps - 1) };
   if (choice.type === 'skill') return { state: { ...next, skills: { ...next.skills, [choice.skillId]: choice.newLevel } }, bonusKor: 0 };
   if (choice.type === 'curse') return { state: { ...next, curses: [...(next.curses ?? []), choice.curseId] }, bonusKor: 0 };
-  if (choice.type === 'evolve') return { state: { ...next, evolved: [...(next.evolved ?? []), choice.skillId] }, bonusKor: 0 };
+  if (choice.type === 'evolve') {
+    const consumed = EVOLUTIONS[choice.evolution].consumes;
+    const skills = { ...next.skills };
+    if (consumed) delete skills[consumed];
+    return { state: { ...next, skills, evolved: [...(next.evolved ?? []), choice.skillId], evolutions: [...(next.evolutions ?? []), choice.evolution] }, bonusKor: 0 };
+  }
   if (choice.kind === 'heal') return { state: { ...next, hp: Math.min(stats.maxHp, next.hp + stats.maxHp * FALLBACK_HEAL_RATIO) }, bonusKor: 0 };
   return { state: { ...next, bonusKor: (next.bonusKor ?? 0) + FALLBACK_KOR }, bonusKor: FALLBACK_KOR };
 }
@@ -127,7 +135,7 @@ export function isRunState(x: unknown): x is RunState {
   if (r.bossHpRatio !== undefined && r.bossHpRatio !== null && !isNum(r.bossHpRatio)) return false;
   const strArr = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(x => typeof x === 'string'));
   const numArr = (v: unknown) => v === undefined || (Array.isArray(v) && v.every(isNum));
-  if (!strArr(r.relics) || !strArr(r.curses) || !strArr(r.evolved) || !numArr(r.eventsSeen)) return false;
+  if (!strArr(r.relics) || !strArr(r.curses) || !strArr(r.evolved) || !strArr(r.evolutions) || !numArr(r.eventsSeen)) return false;
   if (r.lastBreathUsed !== undefined && typeof r.lastBreathUsed !== 'boolean') return false;
   if (r.shieldReadyAt !== undefined && !isNum(r.shieldReadyAt)) return false;
   if (r.pendingEvent !== undefined && r.pendingEvent !== null) {
@@ -148,6 +156,8 @@ export function normalizeRunState(s: RunState): RunState {
     ...s,
     bonusKor: s.bonusKor ?? 0, bossHpRatio: s.bossHpRatio ?? null,
     relics: s.relics ?? [], curses: s.curses ?? [], evolved: s.evolved ?? [], eventsSeen: s.eventsSeen ?? [],
+    // Eski kayıtta yalnızca evrimleşen yetenekler vardı; o zaman her yeteneğin tek evrimi vardı.
+    evolutions: s.evolutions ?? (s.evolved ?? []).map(evolutionOf).filter((x): x is EvolutionId => x !== undefined),
     pendingEvent: s.pendingEvent ?? null, elite: s.elite ?? null, lastBreathUsed: s.lastBreathUsed ?? false, shieldReadyAt: s.shieldReadyAt ?? 0,
   };
 }

@@ -1,10 +1,10 @@
 import { burnTickDamage, chainBonusJumps, resolveHit, resolveKill, resolvePickup, type CombatCtx, type Effect } from '../../../src/core/run/combat';
 import { computeRunStats, type TargetInfo } from '../../../src/core/run/modifiers';
 import { createRng } from '../../../src/core/rng';
-import type { PlayerStats, RelicId, SkillId } from '../../../src/data/types';
+import type { EvolutionId, PlayerStats, RelicId, SkillId } from '../../../src/data/types';
 
 const base: PlayerStats = { maxHp: 100, regen: 0, damageMult: 1, areaMult: 1, moveSpeedMult: 1, xpGainMult: 1, pickupRangeMult: 1, rules: [] };
-const ctx = (relics: RelicId[] = [], evolved: SkillId[] = [], b = base): CombatCtx => ({ stats: computeRunStats(b, { skills: {}, relics, curses: [] }), relics, evolved });
+const ctx = (relics: RelicId[] = [], evolutions: EvolutionId[] = [], b = base): CombatCtx => ({ stats: computeRunStats(b, { skills: {}, relics, curses: [] }), relics, evolutions });
 const T = (o: Partial<TargetInfo> = {}): TargetInfo => ({ burning: false, dazzled: false, elite: false, boss: false, ...o });
 const hit = (source: SkillId, baseDamage: number, target: Partial<TargetInfo> = {}) => ({ source, baseDamage, targetId: 7, target: T(target) });
 const dmg = (fx: Effect[]) => fx.filter(e => e.type === 'damage').reduce((s, e) => s + (e as { amount: number }).amount, 0);
@@ -28,14 +28,14 @@ test('kamaşmış hedefe mızrak iki kat', () => {
 });
 test('Soğuk Işık kamaşmayı 2 katına, Süpernova 3 sn yapar', () => {
   expect(statusOf(resolveHit(ctx(['coldLight']), hit('lightSpear', 30)), 'dazzle')?.durationSec).toBe(3);
-  expect(statusOf(resolveHit(ctx([], ['flare']), hit('flare', 40)), 'dazzle')?.durationSec).toBe(3);
+  expect(statusOf(resolveHit(ctx([], ['supernova']), hit('flare', 40)), 'dazzle')?.durationSec).toBe(3);
 });
 test('Dönen Alevler kamaşmış hedefte yanığı 2 kat uzatır', () => {
   expect(statusOf(resolveHit(ctx(), hit('orbitFlames', 10, { dazzled: true })), 'burn')?.durationSec).toBe(6);
 });
 test('Güneş Çemberi yakar, Ebedi Ocak can verir', () => {
-  expect(statusOf(resolveHit(ctx([], ['lightRing']), hit('lightRing', 1)), 'burn')).toBeDefined();
-  expect(resolveHit(ctx([], ['orbitFlames']), hit('orbitFlames', 10))).toContainEqual({ type: 'heal', amount: 0.5 });
+  expect(statusOf(resolveHit(ctx([], ['sunCircle']), hit('lightRing', 1)), 'burn')).toBeDefined();
+  expect(resolveHit(ctx([], ['eternalHearth']), hit('orbitFlames', 10))).toContainEqual({ type: 'heal', amount: 0.5 });
 });
 test('Yanık El yanan düşman ölünce 40px 20 hasar patlama', () => {
   expect(resolveKill(ctx(['burningHand']), { x: 5, y: 6, source: 'lightRing', target: T({ burning: true }) }))
@@ -47,8 +47,8 @@ test('yanmayan düşmanda Yanık El patlamaz, Ateş Bağı yaymaz', () => {
 test('Ateş Bağı yanığı yayar, Kor Yemini can verir, Kor Fırtınası kıvılcım bırakır', () => {
   expect(resolveKill(ctx(['fireBond']), { x: 1, y: 2, source: 'burn', target: T({ burning: true }) })).toContainEqual({ type: 'spreadBurn', x: 1, y: 2 });
   expect(resolveKill(ctx(['emberOath']), { x: 0, y: 0, source: 'flare', target: T() })).toContainEqual({ type: 'heal', amount: 1 });
-  expect(resolveKill(ctx([], ['sparkRain']), { x: 3, y: 4, source: 'sparkRain', target: T() })).toContainEqual({ type: 'sparks', x: 3, y: 4, count: 1 });
-  expect(resolveKill(ctx([], ['sparkRain']), { x: 3, y: 4, source: 'flare', target: T() })).toEqual([]);
+  expect(resolveKill(ctx([], ['emberStorm']), { x: 3, y: 4, source: 'sparkRain', target: T() })).toContainEqual({ type: 'sparks', x: 3, y: 4, count: 1 });
+  expect(resolveKill(ctx([], ['emberStorm']), { x: 3, y: 4, source: 'flare', target: T() })).toEqual([]);
 });
 test('Kıvılcım Döngüsü tohumlu rng ile yaklaşık %10', () => {
   const r = createRng(5); let n = 0;

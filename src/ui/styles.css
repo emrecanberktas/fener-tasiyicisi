@@ -266,3 +266,5 @@ input[type='file'] { color: var(--bone-dim); font: inherit; font-size: 14px; }
 .hud-relic { display: grid; place-items: center; width: 30px; height: 30px; background: rgba(13, 16, 22, 0.7); box-shadow: inset 0 0 0 var(--p) var(--slate-2); }
 .hud-relic.curse { box-shadow: inset 0 0 0 var(--p) var(--rust); }
 .event .card-title { color: var(--bone); }
+
+.card .fusion-note { color: var(--ember); font-size: 13px; }

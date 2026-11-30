@@ -33,17 +33,17 @@ test('evrim seçilince evolved e girer, yetenek bir daha önerilmez', () => {
   }
 });
 test('evrimleşmiş parametreler', () => {
-  expect(evolvedParam('lightRing', 'radius', 5, ['lightRing'])).toBeCloseTo((70 + 8 * 4) * 1.3);
+  expect(evolvedParam('lightRing', 'radius', 5, ['sunCircle'])).toBeCloseTo((70 + 8 * 4) * 1.3);
   expect(evolvedParam('lightRing', 'radius', 3, [])).toBe(70 + 8 * 2);
-  expect(evolvedParam('orbitFlames', 'count', 5, ['orbitFlames'])).toBe(2 + 4 + 2);
-  expect(evolvedParam('lightSpear', 'split', 5, ['lightSpear'])).toBe(3);
+  expect(evolvedParam('orbitFlames', 'count', 5, ['eternalHearth'])).toBe(2 + 4 + 2);
+  expect(evolvedParam('lightSpear', 'split', 5, ['prismSpear'])).toBe(3);
   expect(evolvedParam('lightSpear', 'split', 5, [])).toBe(0);
-  expect(evolvedParam('flare', 'damage', 5, ['flare'])).toBe((40 + 12 * 4) * 2);
+  expect(evolvedParam('flare', 'damage', 5, ['supernova'])).toBe((40 + 12 * 4) * 2);
 });
 
 import { EVOLUTIONS, type EvolutionRule } from '../../../src/data/evolutions';
-test('her evrim kuralı 2 yetenek + seviye eşiklerini veride taşır', () => {
-  for (const r of Object.values(EVOLUTIONS)) {
+test('her tekli evrim kuralı 2 yetenek + seviye eşiklerini veride taşır', () => {
+  for (const r of Object.values(EVOLUTIONS).filter(e => !e.consumes)) {
     expect(r.requires).toHaveLength(2);
     expect(r.requires[0]).toEqual({ skill: r.active, minLevel: 5 });
     expect(r.requires[1]).toEqual({ skill: r.passive, minLevel: 1 });

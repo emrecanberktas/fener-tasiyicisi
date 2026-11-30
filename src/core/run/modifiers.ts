@@ -1,6 +1,6 @@
 import { CURSE_VALUES } from '../../data/curses';
 import { RELIC_VALUES } from '../../data/relics';
-import type { CurseId, PlayerStats, RelicId, SkillId } from '../../data/types';
+import type { CurseId, EvolutionId, PlayerStats, RelicId, SkillId } from '../../data/types';
 import { SKILLS } from '../../data/skills';
 import { runStats } from '../progression/stats';
 import type { RunState } from './runState';
@@ -54,10 +54,11 @@ export function computeRunStats(base: PlayerStats, state: Pick<RunState, 'skills
 }
 
 /** Kaynak ve hedefe göre hasar çarpanı (temel etkileşimler + kalıntılar). damageMult burada yok. */
-export function damageMultiplier(_rs: RunStats, relics: readonly RelicId[], source: SkillId | 'burn' | 'explode', target: TargetInfo): number {
+export function damageMultiplier(_rs: RunStats, relics: readonly RelicId[], source: SkillId | 'burn' | 'explode', target: TargetInfo, evolutions: readonly EvolutionId[] = []): number {
   let m = 1;
   if (source === 'lightSpear' && target.dazzled) m *= 2;
-  if (source === 'lightRing' && target.burning) m *= 1.5;
+  // Alev Halesi: halka yanan düşmana 1.5 yerine 3 kat vurur.
+  if (source === 'lightRing' && target.burning) m *= evolutions.includes('flameHalo') ? 3 : 1.5;
   if (relics.includes('loneLight') && source !== 'burn' && source !== 'explode' && SKILLS[source].kind === 'active') m *= RELIC_VALUES.loneLight.damage;
   if (relics.includes('spiritHunter')) {
     m *= target.elite ? RELIC_VALUES.spiritHunter.elite : target.boss ? RELIC_VALUES.spiritHunter.boss : RELIC_VALUES.spiritHunter.other;

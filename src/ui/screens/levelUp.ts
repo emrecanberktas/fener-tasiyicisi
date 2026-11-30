@@ -1,5 +1,6 @@
 import type { LevelUpChoice, RunState } from '../../core/run/runState';
 import { SKILLS } from '../../data/skills';
+import { EVOLUTIONS } from '../../data/evolutions';
 import { theme } from '../../theme';
 import { h, mount } from '../dom';
 import { icon } from '../icons';
@@ -33,8 +34,12 @@ export function showLevelUp(
       return h('button', { class: 'card px evolve', 'data-choice': '', onclick: () => opts.onChoose(c) },
         h('span', { class: 'slot-box' }, icon(c.skillId, 4)),
         h('span', { class: 'card-title' }, theme.evolutions[c.evolution].name),
-        h('span', { class: 'card-tag' }, 'Evrim'),
-        h('span', { class: 'card-desc' }, theme.evolutions[c.evolution].desc));
+        h('span', { class: 'card-tag' }, EVOLUTIONS[c.evolution].consumes ? 'Birleşme' : 'Evrim'),
+        h('span', { class: 'card-desc' }, theme.evolutions[c.evolution].desc),
+        (() => {
+          const partner = EVOLUTIONS[c.evolution].consumes;
+          return partner ? h('span', { class: 'card-desc fusion-note' }, `${theme.skills[partner].name} bu güce katılır, yuvası boşalır.`) : null;
+        })());
     }
     const def = SKILLS[c.skillId];
     const current = c.newLevel - 1;

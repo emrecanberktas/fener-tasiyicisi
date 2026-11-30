@@ -57,6 +57,9 @@ export const fener: Theme = {
     eternalHearth: { name: 'Ebedi Ocak', desc: 'İki alev daha döner, her isabet can verir.' },
     prismSpear: { name: 'Prizma Mızrağı', desc: 'Mızrak ilk isabette üçe bölünür.' },
     supernova: { name: 'Süpernova', desc: 'Parlama yarı yarıya genişler, iki kat vurur, uzun kamaştırır.' },
+    thunderSpear: { name: 'Yıldırım Mızrağı', desc: 'Her mızrak isabeti üç sıçramalı bir şimşek zinciri başlatır.' },
+    meteor: { name: 'Göktaşı', desc: 'Kıvılcımlar daha büyük, daha sert düşer ve kamaştırır.' },
+    flameHalo: { name: 'Alev Halesi', desc: 'Halka yakar ve yanan düşmanlara üç kat vurur.' },
   },
   relics: {
     narrowWick: { name: 'Dar Fitil', desc: 'Halka küçülür ama iki kat yakar.' },

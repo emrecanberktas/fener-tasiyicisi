@@ -20,8 +20,7 @@ export function showRunEnd(
       h('span', { style: { color: hex(theme.rarityColors[g.rarity]) } }, `${theme.rarities[g.rarity]} ${theme.slots[g.slot].toLowerCase()}`),
       h('span', { class: 'muted small' }, (Object.entries(g.stats) as [StatKey, number][]).map(([k, v]) => `${theme.stats[k]} +${v}`).join(', ')))));
   const build = [
-    ...(result.evolved ?? []).map(id => {
-      const ev = evolutionOf(id);
+    ...(result.evolutions ?? (result.evolved ?? []).map(evolutionOf)).map(ev => {
       return ev ? h('li', { class: 'gear-row px' }, h('span', { class: 'slot-box' }, icon(ev, 3)), h('span', { class: 'gear-text' }, h('span', {}, theme.evolutions[ev].name), h('span', { class: 'muted small' }, 'Evrim'))) : null;
     }),
     ...(result.relics ?? []).map(id => h('li', { class: 'gear-row px' }, h('span', { class: 'slot-box' }, icon(id, 3)), h('span', { class: 'gear-text' }, h('span', {}, theme.relics[id].name), h('span', { class: 'muted small' }, theme.relics[id].desc)))),

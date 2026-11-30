@@ -1,5 +1,5 @@
 import { zoneMult } from '../../data/zones';
-import type { GearItem, RelicId, SkillId } from '../../data/types';
+import type { EvolutionId, GearItem, RelicId, SkillId } from '../../data/types';
 import { addAccountXp } from '../progression/account';
 import { addToInventory, rollGear } from '../progression/gear';
 import type { Rng } from '../rng';
@@ -15,6 +15,7 @@ export interface RunResult {
   /** Turun kurgusu (tur sonu ekranı için). */
   relics?: RelicId[];
   evolved?: SkillId[];
+  evolutions?: EvolutionId[];
   /** Kül Örtüsü gibi tur sonu Kor çarpanı. */
   korMult?: number;
 }

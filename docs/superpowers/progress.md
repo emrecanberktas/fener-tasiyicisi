@@ -66,3 +66,9 @@ Sonrası (2026-11-27, pixel art sonrası):
 - added: titreşim (hasar, seviye, ölüm) + ayarlarda aç/kapa; iOS Safari desteklemez
 - added: düşman ölünce basamaklı sis bulutu efekti (havuzlu, en fazla 60)
 2026-11-30 (akşam): Evrim kuralı veri odaklı hale geldi — `EvolutionRule.requires` = 2 yetenek + seviye eşiği (`src/data/evolutions.ts`); `eligibleEvolutions` eşikleri koddan değil veriden okur. Davranış aynı (aktif ≥5, eş ≥1).
+2026-11-30 (akşam): Birleşmeler (iki aktif → bir evrim), Emre onayıyla. Kararlarım:
+- Ruling: 3 birleşme — Yıldırım Mızrağı (Mızrak ← Zincir Şimşek), Göktaşı (Kıvılcım Yağmuru ← Parlama), Alev Halesi (Işık Halkası ← Dönen Alevler); ikisi de seviye 5 — ilk set, denge oynanarak — düşük
+- Ruling: eş yetenek tüketilir (turdan çıkar, yuvası boşalır) — iki aktifi tek yuvaya indirmek birleşmeyi gerçek bir karar yapar — eşin kendi davranışı kaybolur
+- Ruling: bir yetenek tek kez evrimleşir; tekli evrim ve birleşme aynı anda önerilirse biri seçilince diğeri kapanır; eşi evrimleşmişse birleşme önerilmez — "hangisi" kararı derinlik verir — düşük
+- Ruling: RunState'e `evolutions: EvolutionId[]` eklendi (aynı aktifin birden çok evrimi olabildiği için); eski kayıtlar `evolved`'den tekli evrime çevrilerek tamamlanır — kayıt uyumu korunur
+- Doğrulama: 290 test + headless uçtan uca akış (olay, kalıntı, devam, tur sonu) hatasız. Birleşmenin oyun içi görünümü (Yıldırım Mızrağı zinciri vb.) otomatik testle değil yalnızca birim testlerle (parametre/etki) doğrulandı; iki yeteneği seviye 5'e çıkarmak headless'ta pratik değil.
