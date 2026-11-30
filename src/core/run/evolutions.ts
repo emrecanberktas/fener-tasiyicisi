@@ -1,12 +1,15 @@
-import { EVOLUTIONS } from '../../data/evolutions';
+import { EVOLUTIONS, type EvolutionRule } from '../../data/evolutions';
 import { skillParam } from '../../data/skills';
 import type { EvolutionId, SkillId } from '../../data/types';
 import type { RunState } from './runState';
 
-export function eligibleEvolutions(state: Pick<RunState, 'skills' | 'evolved'>): { skillId: SkillId; evolution: EvolutionId }[] {
+export function eligibleEvolutions(
+  state: Pick<RunState, 'skills' | 'evolved'>,
+  rules: Partial<Record<EvolutionId, EvolutionRule>> = EVOLUTIONS,
+): { skillId: SkillId; evolution: EvolutionId }[] {
   const evolved = state.evolved ?? [];
-  return (Object.entries(EVOLUTIONS) as [EvolutionId, (typeof EVOLUTIONS)[EvolutionId]][])
-    .filter(([, d]) => (state.skills[d.active] ?? 0) >= 5 && (state.skills[d.passive] ?? 0) >= 1 && !evolved.includes(d.active))
+  return (Object.entries(rules) as [EvolutionId, EvolutionRule][])
+    .filter(([, d]) => !evolved.includes(d.active) && d.requires.every(r => (state.skills[r.skill] ?? 0) >= r.minLevel))
     .map(([evolution, d]) => ({ skillId: d.active, evolution }));
 }
 

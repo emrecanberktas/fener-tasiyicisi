@@ -65,3 +65,4 @@ Sonrası (2026-11-27, pixel art sonrası):
 - fixed: kamp açıkken idle birikim sayısı donuktu — 30 sn'de bir yeniden çizim
 - added: titreşim (hasar, seviye, ölüm) + ayarlarda aç/kapa; iOS Safari desteklemez
 - added: düşman ölünce basamaklı sis bulutu efekti (havuzlu, en fazla 60)
+2026-11-30 (akşam): Evrim kuralı veri odaklı hale geldi — `EvolutionRule.requires` = 2 yetenek + seviye eşiği (`src/data/evolutions.ts`); `eligibleEvolutions` eşikleri koddan değil veriden okur. Davranış aynı (aktif ≥5, eş ≥1).

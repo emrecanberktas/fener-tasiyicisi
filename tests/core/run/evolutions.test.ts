@@ -40,3 +40,19 @@ test('evrimleşmiş parametreler', () => {
   expect(evolvedParam('lightSpear', 'split', 5, [])).toBe(0);
   expect(evolvedParam('flare', 'damage', 5, ['flare'])).toBe((40 + 12 * 4) * 2);
 });
+
+import { EVOLUTIONS, type EvolutionRule } from '../../../src/data/evolutions';
+test('her evrim kuralı 2 yetenek + seviye eşiklerini veride taşır', () => {
+  for (const r of Object.values(EVOLUTIONS)) {
+    expect(r.requires).toHaveLength(2);
+    expect(r.requires[0]).toEqual({ skill: r.active, minLevel: 5 });
+    expect(r.requires[1]).toEqual({ skill: r.passive, minLevel: 1 });
+  }
+});
+test('uygunluk tablodaki seviye eşiklerine göre hesaplanır', () => {
+  const custom: Partial<Record<keyof typeof EVOLUTIONS, EvolutionRule>> = {
+    sunCircle: { ...EVOLUTIONS.sunCircle, requires: [{ skill: 'lightRing', minLevel: 3 }, { skill: 'wideLight', minLevel: 2 }] },
+  };
+  expect(eligibleEvolutions(st({ lightRing: 3, wideLight: 1 }), custom)).toEqual([]);
+  expect(eligibleEvolutions(st({ lightRing: 3, wideLight: 2 }), custom)).toEqual([{ skillId: 'lightRing', evolution: 'sunCircle' }]);
+});
