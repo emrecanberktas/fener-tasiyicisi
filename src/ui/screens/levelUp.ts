@@ -21,6 +21,13 @@ export function showLevelUp(
         h('span', { class: 'card-title' }, c.kind === 'heal' ? theme.ui.heal! : theme.ui.bonusKor!),
         h('span', { class: 'card-desc' }, c.kind === 'heal' ? 'Canının bir kısmını geri al.' : 'Tur sonunda fazladan Kor.'));
     }
+    if (c.type === 'evolve') {
+      return h('button', { class: 'card px evolve', 'data-choice': '', onclick: () => opts.onChoose(c) },
+        h('span', { class: 'slot-box' }, icon(c.skillId, 4)),
+        h('span', { class: 'card-title' }, theme.evolutions[c.evolution].name),
+        h('span', { class: 'card-tag' }, 'Evrim'),
+        h('span', { class: 'card-desc' }, theme.evolutions[c.evolution].desc));
+    }
     const def = SKILLS[c.skillId];
     const current = c.newLevel - 1;
     return h('button', { class: `card px ${def.kind}`, 'data-choice': '', onclick: () => opts.onChoose(c) },

@@ -26,7 +26,7 @@ test('tek seferde çok XP birden çok seviye kartı kuyruğa alır', () => {
 test('seçimler tekrarsız ve istenen sayıda', () => {
   const ch = rollLevelUpChoices(base, createRng(4), unlocked, 4);
   expect(ch).toHaveLength(4);
-  const keys = ch.map(c => (c.type === 'skill' ? c.skillId : c.kind));
+  const keys = ch.map(c => (c.type === 'fallback' ? c.kind : c.skillId));
   expect(new Set(keys).size).toBe(4);
 });
 test('sahip olunan yetenek bir üst seviyeyle önerilir, kilitli olan önerilmez', () => {
@@ -53,7 +53,7 @@ test('uygun yetenek azsa yalnızca onlar döner', () => {
 });
 test('her şey max ise yedek kartlar gelir, asla boş liste dönmez', () => {
   const eight: SkillId[] = ['lightRing', 'sparkRain', 'orbitFlames', 'lightSpear', 'wideLight', 'intenseFlame', 'lightStep', 'wick'];
-  const maxed: RunState = { ...base, skills: Object.fromEntries(eight.map(id => [id, 5])) };
+  const maxed: RunState = { ...base, skills: Object.fromEntries(eight.map(id => [id, 5])), evolved: ['lightRing', 'orbitFlames'] };
   expect(rollLevelUpChoices(maxed, createRng(1), ALL_SKILLS, 3)).toEqual([{ type: 'fallback', kind: 'heal' }, { type: 'fallback', kind: 'kor' }]);
 });
 test('seçim uygulama', () => {

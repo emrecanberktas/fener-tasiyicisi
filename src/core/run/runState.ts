@@ -1,5 +1,6 @@
 import { SKILLS } from '../../data/skills';
-import type { CurseId, EnemyId, PlayerStats, RelicId, SkillId } from '../../data/types';
+import type { CurseId, EnemyId, EvolutionId, PlayerStats, RelicId, SkillId } from '../../data/types';
+import { eligibleEvolutions } from './evolutions';
 import { createRng, type Rng } from '../rng';
 
 export const RUN_TARGET_SEC = 480;
@@ -43,6 +44,7 @@ export type PendingEvent = { kind: 'event' } | { kind: 'relicPick'; options: Rel
 
 export type LevelUpChoice =
   | { type: 'skill'; skillId: SkillId; newLevel: number }
+  | { type: 'evolve'; skillId: SkillId; evolution: EvolutionId }
   | { type: 'fallback'; kind: 'heal' | 'kor' };
 
 export function createRunState(seed: number, zoneIndex: number, stats: PlayerStats, unlocked: SkillId[]): RunState {
@@ -79,7 +81,7 @@ export function rollLevelUpChoices(state: RunState, rng: Rng, unlocked: SkillId[
   const eligible: LevelUpChoice[] = [];
   for (const id of new Set<SkillId>([...owned, ...unlocked])) {
     const lv = state.skills[id] ?? 0;
-    if (lv >= SKILLS[id].maxLevel) continue;
+    if (lv >= SKILLS[id].maxLevel || (state.evolved ?? []).includes(id)) continue;
     if (lv === 0) {
       const kind = SKILLS[id].kind;
       if (kind === 'active' && activeCount >= MAX_ACTIVE) continue;
@@ -87,17 +89,19 @@ export function rollLevelUpChoices(state: RunState, rng: Rng, unlocked: SkillId[
     }
     eligible.push({ type: 'skill', skillId: id, newLevel: lv + 1 });
   }
-  if (eligible.length === 0) return [{ type: 'fallback', kind: 'heal' }, { type: 'fallback', kind: 'kor' }];
+  const evolutions: LevelUpChoice[] = eligibleEvolutions(state).map(e => ({ type: 'evolve', ...e }));
+  if (eligible.length === 0) return evolutions.length ? evolutions : [{ type: 'fallback', kind: 'heal' }, { type: 'fallback', kind: 'kor' }];
   const picked: LevelUpChoice[] = [];
   while (picked.length < count && eligible.length > 0) {
     picked.push(eligible.splice(rng.int(0, eligible.length - 1), 1)[0]!);
   }
-  return picked;
+  return [...evolutions, ...picked];
 }
 
 export function applyLevelUpChoice(state: RunState, choice: LevelUpChoice, stats: PlayerStats): { state: RunState; bonusKor: number } {
   const next = { ...state, pendingLevelUps: Math.max(0, state.pendingLevelUps - 1) };
   if (choice.type === 'skill') return { state: { ...next, skills: { ...next.skills, [choice.skillId]: choice.newLevel } }, bonusKor: 0 };
+  if (choice.type === 'evolve') return { state: { ...next, evolved: [...(next.evolved ?? []), choice.skillId] }, bonusKor: 0 };
   if (choice.kind === 'heal') return { state: { ...next, hp: Math.min(stats.maxHp, next.hp + stats.maxHp * FALLBACK_HEAL_RATIO) }, bonusKor: 0 };
   return { state: { ...next, bonusKor: (next.bonusKor ?? 0) + FALLBACK_KOR }, bonusKor: FALLBACK_KOR };
 }
